@@ -23,7 +23,7 @@ import resources_rc  # noqa: F401
 MINECRAFT_DIR = os.path.join(os.path.expanduser("~"), ".totallynotlauncher")
 
 # Twój nick, którym będziesz grać (offline mode - bez logowania Microsoft, na razie)
-USERNAME = "TotallyNotDM"
+USERNAME = "TNLBeta"
 
 
 class InstallThread(QThread):
@@ -54,16 +54,32 @@ class InstallThread(QThread):
                 "setMax": lambda value: self._set_max(value),
             }
 
+            # Zawsze najpierw instalujemy zwykłą (vanilla) wersję - niezależnie od loadera.
+            # To przy okazji pobiera oficjalną Javę Mojanga, dopasowaną do tej wersji gry,
+            # więc gracz NIE musi mieć Javy zainstalowanej samodzielnie w systemie.
+            minecraft_launcher_lib.install.install_minecraft_version(
+                self.version_id, MINECRAFT_DIR, callback=callback
+            )
+
             if self.loader == "vanilla":
-                minecraft_launcher_lib.install.install_minecraft_version(
-                    self.version_id, MINECRAFT_DIR, callback=callback
-                )
                 launch_version_id = self.version_id
             else:
+                # Forge/NeoForge uruchamiają swój instalator PRZEZ Javę - bez wskazania jej
+                # ścieżki próbują użyć gołej komendy "java", która może nie istnieć w systemie
+                # (stąd błąd "WinError 2: nie można odnaleźć określonego pliku" na Windowsie).
+                # Wskazujemy więc jawnie Javę, którą pobraliśmy krok wyżej dla samej gry.
+                java_path = None
+                runtime_info = minecraft_launcher_lib.runtime.get_version_runtime_information(
+                    self.version_id, MINECRAFT_DIR
+                )
+                if runtime_info is not None:
+                    java_path = minecraft_launcher_lib.runtime.get_executable_path(
+                        runtime_info["name"], MINECRAFT_DIR
+                    )
+
                 mod_loader = minecraft_launcher_lib.mod_loader.get_mod_loader(self.loader)
-                # install() zwraca identyfikator wersji do użycia przy uruchamianiu
                 launch_version_id = mod_loader.install(
-                    self.version_id, MINECRAFT_DIR, callback=callback
+                    self.version_id, MINECRAFT_DIR, callback=callback, java=java_path
                 )
 
             self.finished_ok.emit(launch_version_id)
@@ -137,7 +153,7 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("TotallyNotLauncher")
 
         # Startowy rozmiar okna - żeby wszystkie przyciski były od razu widoczne
-        self.resize(1158, 650)
+        self.resize(1159, 650)
 
         self.install_thread = None
         self.current_instance = None  # nazwa aktualnie wybranej paczki
