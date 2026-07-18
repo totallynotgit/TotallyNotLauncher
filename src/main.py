@@ -326,6 +326,7 @@ class MainWindow(QMainWindow):
             stderr=subprocess.STDOUT,
             text=True,
             bufsize=1,
+            cwd=instances.get_instance_dir(self.current_instance),
         )
 
         # Wątek w tle czyta logi na bieżąco i czeka aż gra się zamknie
